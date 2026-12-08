@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reviews | Besfriend RAG</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: "class" };</script>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("besfriend_theme");
+        var dark = t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (dark) document.documentElement.classList.add("dark");
+      } catch (e) {}
+    })();
+  </script>
+</head>
+
+<body class="bg-slate-50 text-slate-800 transition-colors dark:bg-slate-950 dark:text-slate-100">
+  <div class="mx-auto max-w-3xl p-4 md:p-8">
+
+    <div class="flex items-center justify-between">
+      <a href="/" class="text-sm text-indigo-600 hover:underline dark:text-indigo-300">← Back to chat</a>
+      <button id="themeBtn"
+        class="rounded-lg px-3 py-1.5 text-sm ring-1 ring-slate-200 hover:bg-slate-100 dark:ring-slate-700 dark:hover:bg-slate-800">
+        🌙 Dark mode
+      </button>
+    </div>
+
+    <h1 class="mt-3 text-2xl font-semibold">⭐ Reviews</h1>
+    <p class="text-sm text-slate-500 dark:text-slate-400">Your feedback helps us improve Besfriend.</p>
+
+    <!-- Summary -->
+    <section class="mt-5 flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+      <div id="avg" class="text-4xl font-semibold">0.0</div>
+      <div>
+        <div id="avgStars" class="text-xl text-amber-400">☆☆☆☆☆</div>
+        <div id="count" class="text-sm text-slate-500 dark:text-slate-400">No reviews yet</div>
+      </div>
+    </section>
+
+    <!-- Form -->
+    <form id="reviewForm" class="mt-5 space-y-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800">
+      <h2 class="font-semibold">Write a review</h2>
+      <div id="formStatus" class="hidden rounded-lg px-3 py-2 text-sm"></div>
+
+      <input id="name" type="text" maxlength="40" placeholder="Your name"
+        class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+
+      <div>
+        <div class="mb-1 text-sm font-medium">Your rating</div>
+        <div id="stars" class="flex gap-1" role="radiogroup" aria-label="Rating"></div>
+      </div>
+
+      <div>
+        <textarea id="comment" rows="4" maxlength="500" placeholder="Share your experience with Besfriend..."
+          class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"></textarea>
+        <div id="counter" class="text-right text-xs text-slate-400">0/500</div>
+      </div>
+
+      <button id="submitBtn" type="submit"
+        class="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+        Submit review
+      </button>
+    </form>
+
+    <!-- List -->
+    <section id="list" class="mt-5 space-y-3"></section>
+  </div>
+<script src="config.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let rating = 0;
+
+  function el(tag, cls = "", text = "") {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  const starText = (n) => "★".repeat(n) + "☆".repeat(5 - n);
+
+  // ---------- theme ----------
+  const isDark = () => document.documentElement.classList.contains("dark");
+
+  function updateThemeButton() {
+    $("themeBtn").textContent = isDark() ? "☀️ Light mode" : "🌙 Dark mode";
+  }
+
+  $("themeBtn").onclick = () => {
+    const dark = !isDark();
+    document.documentElement.classList.toggle("dark", dark);
+    try { localStorage.setItem("besfriend_theme", dark ? "dark" : "light"); } catch (e) {}
+    updateThemeButton();
+    renderPicker();
+  };
+
+  // ---------- api ----------
+  function getClientId() {
+    try { return localStorage.getItem("besfriend_client_id") || ""; } catch (e) { return ""; }
+  }
+
+  async function api(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    const cid = getClientId();
+    if (cid) headers["X-Client-Id"] = cid;
+    const res = await fetch(path, { ...options, headers });
+    let data = null;
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) {
+      let msg = data && data.detail ? data.detail : `Request failed (${res.status})`;
+      if (typeof msg !== "string") msg = JSON.stringify(msg);
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  function setStatus(msg, ok) {
+    const box = $("formStatus");
+    box.className = "rounded-lg px-3 py-2 text-sm " + (ok
+      ? "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-200"
+      : "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200");
+    box.textContent = msg;
+  }
+
+  // ---------- star picker ----------
+  function renderPicker() {
+    const box = $("stars");
+    box.innerHTML = "";
+    for (let i = 1; i <= 5; i++) {
+      const b = el("button", "text-3xl leading-none " + (i <= rating ? "text-amber-400" : "text-slate-300 dark:text-slate-600"), "★");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(i === rating));
+      b.setAttribute("aria-label", `${i} star${i > 1 ? "s" : ""}`);
+      b.onclick = () => { rating = i; renderPicker(); };
+      box.appendChild(b);
+    }
+  }
+
+  $("comment").addEventListener("input", () => {
+    $("counter").textContent = `${$("comment").value.length}/500`;
+  });
+
+  // ---------- load + render ----------
+  async function loadReviews() {
+    const data = await api("/api/reviews");
+    $("avg").textContent = Number(data.average).toFixed(1);
+    $("avgStars").textContent = starText(Math.round(data.average));
+    $("count").textContent = data.count
+      ? `${data.count} review${data.count > 1 ? "s" : ""}`
+      : "No reviews yet";
+
+    const list = $("list");
+    list.innerHTML = "";
+    if (!data.reviews.length) {
+      list.appendChild(el("p", "text-sm text-slate-400", "Be the first to review Besfriend."));
+      return;
+    }
+    data.reviews.forEach((r) => {
+      const card = el("div", "rounded-2xl bg-white p-4 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800");
+      const top = el("div", "flex flex-wrap items-center justify-between gap-2");
+      top.appendChild(el("div", "font-medium", r.name));
+      top.appendChild(el("div", "text-amber-400", starText(r.rating)));
+      card.appendChild(top);
+      card.appendChild(el("p", "mt-2 whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-300", r.comment));
+      card.appendChild(el("p", "mt-2 text-xs text-slate-400", new Date(r.created_at).toLocaleDateString()));
+      list.appendChild(card);
+    });
+  }
+
+  // ---------- submit ----------
+  $("reviewForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = $("name").value.trim();
+    const comment = $("comment").value.trim();
+
+    if (!name) return setStatus("Please enter your name.", false);
+    if (!rating) return setStatus("Please choose a star rating.", false);
+    if (!comment) return setStatus("Please write a short review.", false);
+
+    $("submitBtn").disabled = true;
+    try {
+      await api("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, rating, comment }),
+      });
+      $("name").value = "";
+      $("comment").value = "";
+      $("counter").textContent = "0/500";
+      rating = 0;
+      renderPicker();
+      setStatus("Thank you! Your review is live.", true);
+      await loadReviews();
+    } catch (err) {
+      setStatus(err.message, false);
+    } finally {
+      $("submitBtn").disabled = false;
+    }
+  });
+
+  updateThemeButton();
+  renderPicker();
+  loadReviews().catch((err) => setStatus("Could not load reviews: " + err.message, false));
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Virtual environments
+myenv/
+env/
+.venv/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+
+# App data (never push user uploads or vector DB)
+chroma_db/
+backend/data/
+
+# Editor / OS
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
