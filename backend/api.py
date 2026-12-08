@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from indexing import add_pdf, add_youtube
+from indexing import add_pdf, add_youtube, _get_vectorstore
 from rag import ask, is_smalltalk
 from workflow_agent import build_workflow
 from cheatsheet_agent import build_cheatsheet
@@ -35,6 +35,19 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 print("Frontend folder:", FRONTEND_DIR, "| exists:", os.path.isdir(FRONTEND_DIR))
 
 app = FastAPI(title="Besfriend RAG API")
+
+# Pre-warm embeddings model on startup to avoid 502 on first request
+@app.on_event("startup")
+async def warmup_embeddings():
+    import threading
+    def _warm():
+        try:
+            print("[startup] Warming up embeddings...")
+            _get_vectorstore()
+            print("[startup] Embeddings ready")
+        except Exception as e:
+            print(f"[startup] Warmup failed: {e}")
+    threading.Thread(target=_warm, daemon=True).start()
 
 # Needed only if the frontend is hosted on a different domain
 app.add_middleware(
