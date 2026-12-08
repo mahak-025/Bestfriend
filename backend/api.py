@@ -328,4 +328,6 @@ def health():
     return {"status": "ok"}
 
 
-# Frontend served separately (Vercel). StaticFiles mount removed.
+# Serve frontend from Render (static files)
+if os.path.isdir(FRONTEND_DIR):
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
