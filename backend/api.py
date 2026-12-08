@@ -315,6 +315,4 @@ def health():
     return {"status": "ok"}
 
 
-# Serve the frontend only if the folder exists (locally yes, on the server not needed)
-if os.path.isdir(FRONTEND_DIR):
-    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
+# Frontend served separately (Vercel). StaticFiles mount removed.
