@@ -2,6 +2,17 @@
 
 A friendly AI-powered study companion that lets you chat with your PDFs and YouTube videos, generate workflow diagrams, and create cheatsheets. Built with FastAPI, LangChain, and a modern vanilla JS frontend.
 
+## 🌐 Live Demo
+
+**🔗 [https://bestfriend-api-5zsi.onrender.com](https://bestfriend-api-5zsi.onrender.com)**
+
+> **⚠️ YouTube Limitation:** YouTube transcript fetching **does not work on cloud platforms** (Render, AWS, GCP, Azure, Vercel, etc.) because YouTube blocks requests from cloud provider IP addresses. This is a YouTube anti-bot restriction, not a code issue.
+> 
+> **Workarounds:**
+> - Run locally for YouTube features: `uvicorn api:app --reload --port 8000`
+> - Use a VPS with residential IP or paid proxy service for production YouTube support
+> - PDF upload, chat, workflow, and cheatsheet work fully on cloud deployment
+
 ## ✨ Features
 
 - **📄 PDF Upload** — Drag & drop PDFs to index their content
@@ -56,7 +67,10 @@ myenv\Scripts\activate  # Windows
 pip install -r backend/requirements.txt
 
 # Set up environment variables
-cp .env.example .env  # Create this file with your keys
+
+```bash
+# Create .env file with your keys
+echo "GROQ_API_KEY=your_groq_api_key_here" > .env
 ```
 
 ### Configuration (`.env`)
