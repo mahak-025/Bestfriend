@@ -11,3 +11,4 @@ langchain-groq==1.2.1
 pypdf==7.1.1
 youtube-transcript-api==1.2.5
 fastembed==0.9.1
+onnxruntime==1.19.2
