@@ -11,27 +11,38 @@ load_dotenv()
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CHROMA_DIR = os.path.join(BASE_DIR, "chroma_db")
 
-# Local laptop: sentence-transformers (needs torch, heavy)
-# Free server (low RAM): set EMBED_BACKEND=fastembed (small ONNX model)
-if os.getenv("EMBED_BACKEND", "huggingface") == "fastembed":
-    from langchain_community.embeddings import FastEmbedEmbeddings
-    embeddings = FastEmbedEmbeddings(model_name="BAAI/bge-small-en-v1.5")
-else:
-    from langchain_huggingface import HuggingFaceEmbeddings
-    embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
-
-vectorstore = Chroma(
-    collection_name="knowledge_base",
-    embedding_function=embeddings,
-    persist_directory=CHROMA_DIR,
-)
-
 splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
+
+_embeddings = None
+_vectorstore = None
+
+
+def _get_embeddings():
+    global _embeddings
+    if _embeddings is None:
+        if os.getenv("EMBED_BACKEND", "fastembed") == "fastembed":
+            from langchain_community.embeddings import FastEmbedEmbeddings
+            _embeddings = FastEmbedEmbeddings(model_name="BAAI/bge-small-en-v1.5")
+        else:
+            from langchain_huggingface import HuggingFaceEmbeddings
+            _embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+    return _embeddings
+
+
+def _get_vectorstore():
+    global _vectorstore
+    if _vectorstore is None:
+        _vectorstore = Chroma(
+            collection_name="knowledge_base",
+            embedding_function=_get_embeddings(),
+            persist_directory=CHROMA_DIR,
+        )
+    return _vectorstore
 
 
 def add_pdf(path):
     chunks = splitter.split_documents(load_pdf(path))
-    vectorstore.add_documents(chunks)
+    _get_vectorstore().add_documents(chunks)
 
 
 def add_youtube(url):
@@ -44,5 +55,5 @@ def add_youtube(url):
     print(f"[2] split into {len(chunks)} chunks in {time.time() - t1:.1f}s")
 
     t2 = time.time()
-    vectorstore.add_documents(chunks)
+    _get_vectorstore().add_documents(chunks)
     print(f"[3] embedded + stored in {time.time() - t2:.1f}s")

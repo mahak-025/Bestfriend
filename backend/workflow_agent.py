@@ -3,7 +3,7 @@ import re
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser, StrOutputParser
 
-from indexing import vectorstore
+from indexing import _get_vectorstore as vectorstore
 from rag import llm   # same LLM (Groq) that the chat uses
 
 MAX_DIRECT_CHARS = 15000   # below this, send the full text in one call
@@ -15,7 +15,7 @@ MAX_BATCHES = 12           # cap on number of parts for very large documents
 # Step 1: read the FULL content of one source from the vector DB
 # ---------------------------------------------------------------
 def get_source_text(source):
-    data = vectorstore.get(where={"source": source}, include=["documents", "metadatas"])
+    data = vectorstore().get(where={"source": source}, include=["documents", "metadatas"])
     items = list(zip(data["documents"], data["metadatas"]))
 
     # keep the original reading order: PDF -> page number, YouTube -> start time

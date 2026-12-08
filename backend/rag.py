@@ -6,7 +6,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_groq import ChatGroq
 
-from indexing import vectorstore
+from indexing import _get_vectorstore as vectorstore
 
 load_dotenv()
 
@@ -259,7 +259,7 @@ def ask(question, source_type=None, source_ids=None, k=8, history=None):
     if flt:
         search_kwargs["filter"] = flt
 
-    docs = vectorstore.as_retriever(search_kwargs=search_kwargs).invoke(query)
+    docs = vectorstore().as_retriever(search_kwargs=search_kwargs).invoke(query)
 
     # Debug: see exactly what the model was given
     print(f"[RAG] query: {query}")
